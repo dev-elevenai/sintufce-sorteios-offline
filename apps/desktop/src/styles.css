@@ -53,3 +53,5 @@ input[aria-invalid="true"] { border-color:#a31525; outline:1px solid #a31525; }
 button { cursor:pointer; font:inherit; font-weight:700; }
 button:disabled { cursor:wait; }
 @media(max-width:640px) { .catalog-heading { flex-direction:column; align-items:stretch; } .numbers { grid-template-columns:repeat(2,1fr); } .actions { flex-direction:column; gap:0; } h1 { font-size:30px; } main { padding:28px 0; } }
+main.history { width: min(1100px, calc(100% - 40px)); padding: 28px 0; }
+.history th, .history td { font-size: 18px; }

@@ -446,6 +446,21 @@ fn append_audit(connection: &Connection, kind: &str, payload: &str) -> Result<()
     Ok(())
 }
 
+// Precisa ser async: no Windows, criar janela em comando síncrono trava o app.
+#[tauri::command]
+async fn open_history(app: tauri::AppHandle) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window("historico") {
+        let _ = window.unminimize();
+        return window.set_focus().map_err(|e| e.to_string());
+    }
+    tauri::WebviewWindowBuilder::new(&app, "historico", tauri::WebviewUrl::App("index.html".into()))
+        .title("Histórico de chamadas")
+        .inner_size(900.0, 720.0)
+        .build()
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -458,6 +473,12 @@ pub fn run() {
             ), data_dir));
             Ok(())
         })
+        .on_window_event(|window, event| {
+            // O histórico não fica aberto sozinho depois de fechar a janela principal.
+            if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
+                window.app_handle().exit(0);
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             import_package,
             list_events,
@@ -468,7 +489,8 @@ pub fn run() {
             list_draws,
             mark_absent,
             finish_event,
-            export_report
+            export_report,
+            open_history
         ])
         .run(tauri::generate_context!())
         .expect("falha ao iniciar SINTUFCE Sorteios Offline");
