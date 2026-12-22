@@ -1,0 +1,1 @@
+{"$schema": "../gen/schemas/desktop-schema.json", "identifier": "history", "description": "Janela de histórico, somente leitura e sem rede", "windows": ["historico"], "permissions": ["core:default"]}

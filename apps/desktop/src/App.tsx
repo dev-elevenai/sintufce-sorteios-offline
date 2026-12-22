@@ -7,6 +7,35 @@ type Draw = { sequence:number; ticket:string; participantName:string; siape:stri
 type FormErrors = { contest?: string; numbers: string[] }
 const statusName: Record<string, string> = { CONFERIDO: 'Preparando', LACRADO: 'Lacrado', EM_SORTEIO: 'Em andamento', FINALIZADO: 'Finalizado' }
 
+function DrawsTable({ draws }: { draws: Draw[] }) {
+  return <div className="table-wrap"><table><thead><tr><th>#</th><th>Prêmio</th><th>Participante</th><th>Ticket</th><th>Situação</th></tr></thead><tbody>{draws.map(item => <tr key={item.sequence}><td>{item.sequence}</td><td>{item.prize}</td><td>{item.participantName}</td><td>{item.ticket}</td><td>{item.status === 'VALID' ? 'Válida' : 'Ausente'}</td></tr>)}</tbody></table></div>
+}
+
+// Segunda janela: apenas lê o que a principal gravou. A chamada mais recente fica no topo.
+export function HistoryWindow() {
+  const [event, setEvent] = useState<EventState | null>(null)
+  const [draws, setDraws] = useState<Draw[]>([])
+  const [error, setError] = useState('')
+  useEffect(() => {
+    const refresh = async () => {
+      try {
+        setEvent(await invoke<EventState | null>('get_event_state'))
+        setDraws((await invoke<Draw[]>('list_draws')).reverse())
+        setError('')
+      } catch (value) { setError(String(value)) }
+    }
+    void refresh()
+    const timer = setInterval(() => void refresh(), 1000)
+    return () => clearInterval(timer)
+  }, [])
+
+  return <main className="history">
+    <header><div><span className="eyebrow">SINTUFCE</span><h1>Histórico de chamadas</h1><p>{event?.name}</p></div></header>
+    {error && <div className="error" role="alert">{error}</div>}
+    <section className="panel">{draws.length > 0 ? <DrawsTable draws={draws} /> : <p>Nenhuma chamada realizada.</p>}</section>
+  </main>
+}
+
 export function App() {
   const [events, setEvents] = useState<EventState[]>([])
   const [event, setEvent] = useState<EventState | null>(null)
@@ -86,7 +115,7 @@ export function App() {
   const federalKey = numbers.map(value => String(Number(value) % 1000).padStart(3, '0')).join('')
 
   return <main>
-    <header><div><span className="eyebrow">SINTUFCE</span><h1>Sorteios Offline</h1><p>Seus eventos ficam salvos neste computador.</p></div><span className="version">v0.2.1</span></header>
+    <header><div><span className="eyebrow">SINTUFCE</span><h1>Sorteios Offline</h1><p>Seus eventos ficam salvos neste computador.</p></div><span className="version">v0.3.0</span></header>
     {error && <div className="error" role="alert">{error}</div>}
     {success && <div className="success" role="status">{success}</div>}
     {!event ? <>
@@ -106,8 +135,8 @@ export function App() {
           <button disabled={busy} onClick={advance}>Revisar números →</button>
         </> : <><h2>Confira antes de lacrar</h2><p>Depois do lacre, os números ficam registrados e não podem ser alterados.</p><dl className="review"><dt>Concurso</dt><dd>{contest}</dd><dt>Números na ordem oficial</dt><dd>{numbers.join(' · ')}</dd><dt>Chave do sorteio</dt><dd className="key">{federalKey}</dd></dl><div className="actions"><button className="secondary" disabled={busy} onClick={() => setReview(false)}>← Voltar e corrigir</button><button disabled={busy} onClick={() => void seal()}>{busy ? 'Lacrando...' : 'Confirmar e lacrar'}</button></div></>}
       </section>}
-      {(event.status === 'LACRADO' || event.status === 'EM_SORTEIO') && <section className="panel draw-area"><h2>Área de sorteio</h2><p>O progresso é salvo a cada chamada. Você pode fechar e continuar depois.</p>{lastDraw && <article className="winner"><span>{lastDraw.sequence}ª chamada · {lastDraw.prize}</span><strong>{lastDraw.participantName}</strong><small>SIAPE {lastDraw.siape} · Ticket {lastDraw.ticket}</small>{lastDraw.status === 'VALID' && <button className="secondary" disabled={busy} onClick={() => void absent()}>Registrar ausência</button>}</article>}<button onClick={() => void draw()} disabled={busy || event.drawCount >= event.prizeCount}>{busy ? 'Confirmando...' : 'Realizar próxima chamada'}</button>{event.drawCount >= event.prizeCount && <button className="secondary" disabled={busy} onClick={() => void finish()}>Finalizar evento</button>}</section>}
-      {draws.length > 0 && <section className="panel"><h2>Histórico de chamadas</h2><div className="table-wrap"><table><thead><tr><th>#</th><th>Prêmio</th><th>Participante</th><th>Ticket</th><th>Situação</th></tr></thead><tbody>{draws.map(item => <tr key={item.sequence}><td>{item.sequence}</td><td>{item.prize}</td><td>{item.participantName}</td><td>{item.ticket}</td><td>{item.status === 'VALID' ? 'Válida' : 'Ausente'}</td></tr>)}</tbody></table></div></section>}
+      {(event.status === 'LACRADO' || event.status === 'EM_SORTEIO') && <section className="panel draw-area"><h2>Área de sorteio</h2><p>O progresso é salvo a cada chamada. Você pode fechar e continuar depois.</p><button className="secondary" onClick={() => void execute(() => invoke('open_history'))}>Abrir histórico em outra janela</button>{lastDraw && <article className="winner"><span>{lastDraw.sequence}ª chamada · {lastDraw.prize}</span><strong>{lastDraw.participantName}</strong><small>SIAPE {lastDraw.siape} · Ticket {lastDraw.ticket}</small>{lastDraw.status === 'VALID' && <button className="secondary" disabled={busy} onClick={() => void absent()}>Registrar ausência</button>}</article>}<button onClick={() => void draw()} disabled={busy || event.drawCount >= event.prizeCount}>{busy ? 'Confirmando...' : 'Realizar próxima chamada'}</button>{event.drawCount >= event.prizeCount && <button className="secondary" disabled={busy} onClick={() => void finish()}>Finalizar evento</button>}</section>}
+      {event.status === 'FINALIZADO' && draws.length > 0 && <section className="panel"><h2>Histórico de chamadas</h2><DrawsTable draws={draws} /></section>}
       {event.status === 'FINALIZADO' && <section className="panel"><h2>Evento finalizado</h2><p>Este histórico está preservado. Para outro sorteio, volte aos eventos e importe um novo pacote.</p><button disabled={busy} onClick={() => void exportReport()}>Exportar resultado assinado</button></section>}
       <details><summary>Integridade do evento</summary><code>Lista: {event.listHash}</code><code>Prêmios: {event.prizesHash}</code>{event.seedHash && <code>Semente: {event.seedHash}</code>}</details>
     </>}
